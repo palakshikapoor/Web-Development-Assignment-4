@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Secure Connect | Lab 4</title>
+  <style>
+    :root{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#172033;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1000px;margin:auto;padding:28px 18px}.hero{background:linear-gradient(120deg,#172554,#2563eb);color:white;padding:28px;border-radius:18px;margin-bottom:20px}.hero h1{margin:0 0 8px}.hero p{margin:0;color:#dbeafe}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.card{background:white;padding:20px;border-radius:16px;box-shadow:0 5px 20px #0f172a0d}.card h2{font-size:19px;margin:0 0 14px}input,textarea,button{font:inherit;width:100%;padding:10px 12px;margin:5px 0;border:1px solid #cbd5e1;border-radius:9px}textarea{min-height:75px;resize:vertical}button{background:#2563eb;color:white;border:0;font-weight:650;cursor:pointer}button.secondary{background:#e2e8f0;color:#172033}.status{white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:12px;margin-top:12px;font-size:13px;overflow-wrap:anywhere}.note{border:1px solid #e2e8f0;padding:12px;border-radius:10px;margin:8px 0}.note h3{margin:0 0 6px}.small{font-size:13px;color:#64748b}.chatlog{height:180px;overflow:auto;border:1px solid #e2e8f0;padding:10px;border-radius:10px}.row{display:flex;gap:8px}.row button{width:auto;min-width:95px}@media(max-width:500px){.wrap{padding:14px}.hero{padding:20px}}
+  </style>
+</head>
+<body><main class="wrap">
+  <header class="hero"><h1>Secure Connect</h1><p>Lab 4</p></header>
+  <div class="grid">
+    <section class="card"><h2>1. Create account</h2><input id="suName" placeholder="Username" autocomplete="username"><input id="suEmail" placeholder="Email" type="email" autocomplete="email"><input id="suPass" placeholder="Password (min 8 characters)" type="password" autocomplete="new-password"><button onclick="signup()">Sign up</button><div id="signupOut" class="status">Signup response will appear here.</div></section>
+    <section class="card"><h2>2. Log in</h2><input id="liEmail" placeholder="Email" type="email" autocomplete="email"><input id="liPass" placeholder="Password" type="password" autocomplete="current-password"><button onclick="login()">Log in</button><button class="secondary" onclick="logout()">Log out / clear token</button><div id="loginOut" class="status">Not logged in.</div><p class="small">JWT is kept in this tab's session storage for this demo.</p></section>
+    <section class="card"><h2>3. Secure notes API</h2><input id="noteTitle" placeholder="Note title"><textarea id="noteContent" placeholder="Note content"></textarea><button onclick="createNote()">Create note</button><button class="secondary" onclick="loadNotes()">Load my notes (protected)</button><div id="notesOut" class="status">Log in to manage notes.</div></section>
+    <section class="card"><h2>4. Real-time chat</h2><p class="small">Log in first. The Socket.IO connection authenticates using your JWT.</p><div id="chatLog" class="chatlog" aria-live="polite">Chat messages will appear here.</div><input id="chatMessage" placeholder="Type a message (max 500 characters)"><button onclick="sendChat()">Send message</button><div id="chatOut" class="status">Chat is disconnected.</div></section>
+  </div>
+  <section class="card" style="margin-top:16px"><h2>API quick reference</h2><p><code>GET /api/health</code> · <code>POST /api/auth/signup</code> · <code>POST /api/auth/login</code> · <code>GET /api/auth/me</code> · <code>GET/POST /api/notes</code> · <code>PATCH/DELETE /api/notes/:id</code></p><p class="small">For protected endpoints, send <code>Authorization: Bearer YOUR_JWT</code>. See README.md for Postman examples.</p></section>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let token = sessionStorage.getItem('secureConnectToken') || '';
+let socket;
+const el = id => document.getElementById(id);
+const show = (id, value) => el(id).textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+async function api(url, options={}) { const headers = {'Content-Type':'application/json', ...(token ? {Authorization:`Bearer ${token}`} : {}), ...(options.headers||{})}; const response = await fetch(url,{...options,headers}); const data = await response.json().catch(()=>({message:'Invalid server response'})); if(!response.ok) throw new Error(data.message || `HTTP ${response.status}`); return data; }
+async function signup(){try{const data=await api('/api/auth/signup',{method:'POST',body:JSON.stringify({username:el('suName').value,email:el('suEmail').value,password:el('suPass').value})});show('signupOut',data);el('liEmail').value=el('suEmail').value;el('liPass').value=el('suPass').value;}catch(e){show('signupOut',e.message)}}
+async function login(){try{const data=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:el('liEmail').value,password:el('liPass').value})});token=data.token;sessionStorage.setItem('secureConnectToken',token);show('loginOut',{message:data.message,user:data.user,token:'JWT saved in session storage'});connectChat();}catch(e){show('loginOut',e.message)}}
+function logout(){token='';sessionStorage.removeItem('secureConnectToken');if(socket){socket.disconnect();socket=null;}show('loginOut','Logged out.');show('chatOut','Chat is disconnected.');}
+async function createNote(){try{const data=await api('/api/notes',{method:'POST',body:JSON.stringify({title:el('noteTitle').value,content:el('noteContent').value})});show('notesOut',data);el('noteTitle').value='';el('noteContent').value='';}catch(e){show('notesOut',e.message)}}
+async function loadNotes(){try{const data=await api('/api/notes');const out=el('notesOut');out.textContent='';if(!data.notes.length){out.textContent='No notes yet. Create one above.';return;}data.notes.forEach(n=>{const div=document.createElement('div');div.className='note';const h=document.createElement('h3');h.textContent=n.title;const p=document.createElement('p');p.textContent=n.content;const b=document.createElement('button');b.className='secondary';b.textContent='Delete note';b.onclick=()=>deleteNote(n._id);div.append(h,p,b);out.append(div);});}catch(e){show('notesOut',e.message)}}
+async function deleteNote(id){try{await api('/api/notes/'+encodeURIComponent(id),{method:'DELETE'});await loadNotes();}catch(e){show('notesOut',e.message)}}
+function connectChat(){if(!token)return;if(socket)socket.disconnect();socket=io({auth:{token}});socket.on('connect',()=>show('chatOut','Connected to real-time chat.'));socket.on('connect_error',e=>show('chatOut',e.message));socket.on('chat:system',d=>appendChat('System',d.message));socket.on('chat:message',d=>appendChat(d.username,d.message));socket.on('chat:error',d=>show('chatOut',d.message));socket.on('disconnect',()=>show('chatOut','Chat disconnected.'));}
+function appendChat(name,message){const log=el('chatLog');if(log.textContent==='Chat messages will appear here.')log.textContent='';const line=document.createElement('div');line.textContent=`${name}: ${message}`;log.append(line);log.scrollTop=log.scrollHeight;}
+function sendChat(){const message=el('chatMessage').value.trim();if(!socket||!socket.connected){show('chatOut','Log in to connect to chat.');return;}if(!message)return;socket.emit('chat:message',{message,room:'general'});el('chatMessage').value='';}
+if(token)connectChat();
+</script></body></html>
