@@ -1,4 +1,4 @@
-# Secure Connect and Communication Platform — Lab 4
+# Secure Connect and Communication Platform — Assignment 4
 
 A runnable Lab 4 project implementing signup/login, bcrypt password hashing, JWT authentication, protected routes, role-based access control (RBAC), a secure Notes CRUD API, authenticated real-time chat with Socket.IO, environment variables with dotenv, and event-driven logging using Node.js `EventEmitter`.
 
@@ -7,31 +7,8 @@ A runnable Lab 4 project implementing signup/login, bcrypt password hashing, JWT
 - MongoDB running locally, or a MongoDB Atlas connection string
 - A terminal (PowerShell / Command Prompt on Windows is fine)
 
-## 1. Install and configure
-1. Extract the ZIP file.
-2. Open the extracted `secure-connect-platform` folder in VS Code.
-3. Open a terminal in that folder.
-4. Install dependencies:
-   ```bash
-   npm install
-   ```
-5. Copy `.env.example` to a new file named `.env`.
-   - Windows Command Prompt: `copy .env.example .env`
-   - PowerShell: `Copy-Item .env.example .env`
-6. Open `.env` and set `JWT_SECRET` to a long random string (at least 24 characters). Keep `.env` private; do not upload it to GitHub.
-7. Ensure MongoDB is running locally. The default URI is `mongodb://127.0.0.1:27017`. If using MongoDB Atlas, replace `MONGODB_URI` with your Atlas connection string and ensure your network/IP access is configured.
 
-## 2. Start the project
-With MongoDB running, in the project folder run:
-```bash
-npm run dev
-```
-Or use `npm start`.
-
-Expected terminal output includes a MongoDB connection message and `Secure Connect running at http://localhost:5000`.
-Open **http://localhost:5000** in your browser. The page has signup, login, notes, and chat sections.
-
-## 3. Test the functionality
+## Test the functionality
 1. Create an account with a username, email, and password of at least 8 characters.
 2. Log in. The API returns a JWT; the demo page stores it in session storage for the current tab.
 3. Create a note and click **Load my notes**. Notes are private to the logged-in user by default.
@@ -87,7 +64,7 @@ Header: `Authorization: Bearer PASTE_TOKEN_HERE`
 }
 ```
 
-## 5. Where each lab concept is implemented
+##  Where each concept is implemented
 - **Signup/login:** `src/routes/auth.js`
 - **bcrypt hashing and verification:** `src/routes/auth.js`
 - **JWT creation and verification:** `src/routes/auth.js`, `src/middleware/auth.js`
